@@ -4,6 +4,7 @@ tviv Safe - Локальный защищённый сейф
 
 import customtkinter as ctk
 from pathlib import Path
+import sys
 
 # Настройки приложения
 APP_NAME = "tviv Safe"
@@ -26,14 +27,47 @@ class TvivSafeApp(ctk.CTk):
         self._build_ui()
 
     def _build_ui(self):
-        # Временный заглушечный экран
-        label = ctk.CTkLabel(
-            self,
-            text="tviv Safe\n\nСкоро здесь будет защищённый сейф",
-            font=ctk.CTkFont(size=24, weight="bold"),
+        # Главный контейнер
+        self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.main_frame.pack(expand=True, fill="both", padx=40, pady=40)
+
+        # Заголовок
+        title = ctk.CTkLabel(
+            self.main_frame,
+            text="tviv Safe",
+            font=ctk.CTkFont(size=36, weight="bold")
+        )
+        title.pack(pady=(40, 10))
+
+        subtitle = ctk.CTkLabel(
+            self.main_frame,
+            text="Защищённый локальный сейф",
+            font=ctk.CTkFont(size=16),
+            text_color="gray70"
+        )
+        subtitle.pack(pady=(0, 40))
+
+        # Карточка статуса
+        card = ctk.CTkFrame(self.main_frame, corner_radius=12)
+        card.pack(pady=20, padx=60, fill="x")
+
+        status_label = ctk.CTkLabel(
+            card,
+            text="Версия 0.1.0\n\nСейчас доступен только каркас приложения.\nШифрование и хранение данных уже подготовлены.\n\nСледующий шаг — экран создания мастер-пароля.",
+            font=ctk.CTkFont(size=14),
             justify="center"
         )
-        label.pack(expand=True)
+        status_label.pack(padx=30, pady=30)
+
+        # Кнопка выхода
+        exit_btn = ctk.CTkButton(
+            self.main_frame,
+            text="Закрыть",
+            width=160,
+            height=40,
+            command=self.destroy
+        )
+        exit_btn.pack(pady=30)
 
 
 def main():
