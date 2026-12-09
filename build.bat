@@ -1,17 +1,40 @@
 @echo off
-echo Building tviv Safe .exe...
+chcp 65001 >nul
+echo ========================================
+echo   Сборка tviv Safe в .exe
+echo ========================================
 echo.
 
-pyinstaller --noconfirm --onefile --windowed ^
-    --name "tviv Safe" ^
-    --add-data "src;src" ^
-    --hidden-import=customtkinter ^
-    --hidden-import=cryptography ^
-    --hidden-import=argon2 ^
-    --hidden-import=pyotp ^
-    --hidden-import=qrcode ^
-    src/main.py
+:: Проверяем, установлен ли Python
+python --version >nul 2>&1
+if errorlevel 1 (
+    echo [ОШИБКА] Python не найден!
+    echo Установи Python 3.11+ с https://python.org
+    pause
+    exit /b 1
+)
+
+echo [1/3] Устанавливаю зависимости...
+pip install -r requirements.txt --quiet
+if errorlevel 1 (
+    echo [ОШИБКА] Не удалось установить зависимости
+    pause
+    exit /b 1
+)
+
+echo [2/3] Собираю .exe (это может занять 1-2 минуты)...
+pyinstaller --noconfirm tviv_safe.spec
+if errorlevel 1 (
+    echo [ОШИБКА] Сборка не удалась
+    pause
+    exit /b 1
+)
 
 echo.
-echo Готово! Файл находится в папке dist\
+echo [3/3] Готово!
+echo.
+echo Файл находится здесь:
+echo   dist\tviv Safe.exe
+echo.
+echo ========================================
 pause
