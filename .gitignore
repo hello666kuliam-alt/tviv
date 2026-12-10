@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+dist/
+build/windows/build/
+build/linux/build/
+*.spec.bak
+.DS_Store
+.idea/
+.vscode/
+*.log
+.tviv_safe/
