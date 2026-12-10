@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import shutil
 import uuid
@@ -21,6 +20,10 @@ except ImportError:
 
 def _new_id() -> str:
     return uuid.uuid4().hex[:12]
+
+
+def _sorted_by_title(items: list[dict]) -> list[dict]:
+    return sorted(items, key=lambda x: (x.get("title") or "").lower())
 
 
 class Vault:
@@ -78,22 +81,17 @@ class Vault:
         self._data = self._empty()
 
     def change_master_password(self, old_password: str, new_password: str) -> bool:
-        """Смена мастер-пароля. Перешифровывает хранилище."""
         if len(new_password) < 8:
             return False
-        # Проверяем старый пароль
         meta = json.loads(self.meta_file.read_text(encoding="utf-8"))
         old_salt = bytes.fromhex(meta["salt"])
         test_key = self.crypto.derive_key(old_password, old_salt)
-        # Временно пробуем расшифровать
         try:
-            AES_test = CryptoEngine()
-            AES_test.set_key(test_key)
-            AES_test.decrypt(self.vault_file.read_bytes())
+            probe = CryptoEngine()
+            probe.set_key(test_key)
+            probe.decrypt(self.vault_file.read_bytes())
         except Exception:
             return False
-
-        # Новый salt + ключ, сохраняем текущие данные
         new_salt = self.crypto.generate_salt()
         new_key = self.crypto.derive_key(new_password, new_salt)
         self.crypto.set_key(new_key)
@@ -115,8 +113,7 @@ class Vault:
             "files": len(self._data.get("files", [])),
         }
 
-    def export_backup(self, dest: Path) -> None:
-        """Копирует vault.dat + meta.json в dest (папка или .zip-путь как папка)."""
+    def export_backup(self, dest: Path) -> Path:
         dest = Path(dest)
         dest.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -126,18 +123,40 @@ class Vault:
         shutil.copy2(self.meta_file, folder / "meta.json")
         if self.files_dir.exists():
             shutil.copytree(self.files_dir, folder / "files", dirs_exist_ok=True)
+        return folder
 
-    # ---- passwords ----
-    def add_password(
-        self, title: str, username: str, password: str, url: str = "", notes: str = ""
-    ) -> None:
+    def restore_backup(self, backup_folder: Path, master_password: str) -> bool:
+        """Восстановить сейф из папки бэкапа. Требует мастер-пароль от ЭТОГО бэкапа."""
+        backup_folder = Path(backup_folder)
+        v = backup_folder / "vault.dat"
+        m = backup_folder / "meta.json"
+        if not v.exists() or not m.exists():
+            return False
+        meta = json.loads(m.read_text(encoding="utf-8"))
+        salt = bytes.fromhex(meta["salt"])
+        key = self.crypto.derive_key(master_password, salt)
+        probe = CryptoEngine()
+        probe.set_key(key)
+        try:
+            probe.decrypt(v.read_bytes())
+        except Exception:
+            return False
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(v, self.vault_file)
+        shutil.copy2(m, self.meta_file)
+        files_src = backup_folder / "files"
+        if self.files_dir.exists():
+            shutil.rmtree(self.files_dir)
+        if files_src.exists():
+            shutil.copytree(files_src, self.files_dir)
+        else:
+            self.files_dir.mkdir(parents=True, exist_ok=True)
+        return self.unlock(master_password)
+
+    def add_password(self, title: str, username: str, password: str, url: str = "", notes: str = "") -> None:
         self._data["passwords"].append({
-            "id": _new_id(),
-            "title": title,
-            "username": username,
-            "password": password,
-            "url": url,
-            "notes": notes,
+            "id": _new_id(), "title": title, "username": username,
+            "password": password, "url": url, "notes": notes,
         })
         self._save()
 
@@ -153,14 +172,11 @@ class Vault:
     def get_passwords(self, query: str = "") -> list[dict]:
         items = list(self._data.get("passwords", []))
         q = query.strip().lower()
-        if not q:
-            return items
-        return [
-            p for p in items
-            if q in (p.get("title") or "").lower()
-            or q in (p.get("username") or "").lower()
-            or q in (p.get("url") or "").lower()
-        ]
+        if q:
+            items = [p for p in items if q in (p.get("title") or "").lower()
+                     or q in (p.get("username") or "").lower()
+                     or q in (p.get("url") or "").lower()]
+        return _sorted_by_title(items)
 
     def get_password(self, item_id: str) -> dict | None:
         for p in self._data.get("passwords", []):
@@ -169,18 +185,11 @@ class Vault:
         return None
 
     def delete_password(self, item_id: str) -> None:
-        self._data["passwords"] = [
-            p for p in self._data["passwords"] if str(p["id"]) != str(item_id)
-        ]
+        self._data["passwords"] = [p for p in self._data["passwords"] if str(p["id"]) != str(item_id)]
         self._save()
 
-    # ---- notes ----
     def add_note(self, title: str, content: str) -> None:
-        self._data["notes"].append({
-            "id": _new_id(),
-            "title": title,
-            "content": content,
-        })
+        self._data["notes"].append({"id": _new_id(), "title": title, "content": content})
         self._save()
 
     def update_note(self, item_id: str, title: str, content: str) -> None:
@@ -194,13 +203,10 @@ class Vault:
     def get_notes(self, query: str = "") -> list[dict]:
         items = list(self._data.get("notes", []))
         q = query.strip().lower()
-        if not q:
-            return items
-        return [
-            n for n in items
-            if q in (n.get("title") or "").lower()
-            or q in (n.get("content") or "").lower()
-        ]
+        if q:
+            items = [n for n in items if q in (n.get("title") or "").lower()
+                     or q in (n.get("content") or "").lower()]
+        return _sorted_by_title(items)
 
     def get_note(self, item_id: str) -> dict | None:
         for n in self._data.get("notes", []):
@@ -209,18 +215,12 @@ class Vault:
         return None
 
     def delete_note(self, item_id: str) -> None:
-        self._data["notes"] = [
-            n for n in self._data["notes"] if str(n["id"]) != str(item_id)
-        ]
+        self._data["notes"] = [n for n in self._data["notes"] if str(n["id"]) != str(item_id)]
         self._save()
 
-    # ---- api keys ----
     def add_api_key(self, title: str, key: str, service: str = "") -> None:
         self._data["api_keys"].append({
-            "id": _new_id(),
-            "title": title,
-            "key": key,
-            "service": service,
+            "id": _new_id(), "title": title, "key": key, "service": service,
         })
         self._save()
 
@@ -236,13 +236,10 @@ class Vault:
     def get_api_keys(self, query: str = "") -> list[dict]:
         items = list(self._data.get("api_keys", []))
         q = query.strip().lower()
-        if not q:
-            return items
-        return [
-            k for k in items
-            if q in (k.get("title") or "").lower()
-            or q in (k.get("service") or "").lower()
-        ]
+        if q:
+            items = [k for k in items if q in (k.get("title") or "").lower()
+                     or q in (k.get("service") or "").lower()]
+        return _sorted_by_title(items)
 
     def get_api_key(self, item_id: str) -> dict | None:
         for k in self._data.get("api_keys", []):
@@ -251,47 +248,33 @@ class Vault:
         return None
 
     def delete_api_key(self, item_id: str) -> None:
-        self._data["api_keys"] = [
-            k for k in self._data["api_keys"] if str(k["id"]) != str(item_id)
-        ]
+        self._data["api_keys"] = [k for k in self._data["api_keys"] if str(k["id"]) != str(item_id)]
         self._save()
 
-    # ---- files (encrypted blobs on disk) ----
     def add_file(self, title: str, source_path: Path) -> None:
         source_path = Path(source_path)
         data = source_path.read_bytes()
-        # лимит ~5 МБ для простоты
         if len(data) > 5 * 1024 * 1024:
             raise ValueError("Файл больше 5 МБ")
         fid = _new_id()
-        enc = self.crypto.encrypt(data)
-        out = self.files_dir / f"{fid}.bin"
-        out.write_bytes(enc)
+        self.files_dir.mkdir(parents=True, exist_ok=True)
+        (self.files_dir / f"{fid}.bin").write_bytes(self.crypto.encrypt(data))
         self._data["files"].append({
-            "id": fid,
-            "title": title or source_path.name,
-            "filename": source_path.name,
-            "size": len(data),
+            "id": fid, "title": title or source_path.name,
+            "filename": source_path.name, "size": len(data),
         })
         self._save()
 
     def get_files(self, query: str = "") -> list[dict]:
         items = list(self._data.get("files", []))
         q = query.strip().lower()
-        if not q:
-            return items
-        return [
-            f for f in items
-            if q in (f.get("title") or "").lower()
-            or q in (f.get("filename") or "").lower()
-        ]
+        if q:
+            items = [f for f in items if q in (f.get("title") or "").lower()
+                     or q in (f.get("filename") or "").lower()]
+        return _sorted_by_title(items)
 
     def export_file(self, item_id: str, dest: Path) -> bool:
-        meta = None
-        for f in self._data.get("files", []):
-            if str(f["id"]) == str(item_id):
-                meta = f
-                break
+        meta = next((f for f in self._data.get("files", []) if str(f["id"]) == str(item_id)), None)
         if not meta:
             return False
         enc_path = self.files_dir / f"{item_id}.bin"
@@ -305,9 +288,7 @@ class Vault:
         return True
 
     def delete_file(self, item_id: str) -> None:
-        self._data["files"] = [
-            f for f in self._data["files"] if str(f["id"]) != str(item_id)
-        ]
+        self._data["files"] = [f for f in self._data["files"] if str(f["id"]) != str(item_id)]
         enc_path = self.files_dir / f"{item_id}.bin"
         if enc_path.exists():
             enc_path.unlink()
