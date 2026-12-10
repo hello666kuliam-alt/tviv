@@ -1,10 +1,11 @@
 """
 tviv Safe — прототип для Android (KivyMD)
-Запуск на ПК для проверки UI:
-  pip install kivymd cryptography argon2-cffi
+
+Проверка UI на ПК:
+  pip install -r android/requirements-android.txt
   python android/main.py
 
-Сборка APK: см. android/README.md (Buildozer)
+Сборка APK: android/README.md (Buildozer)
 """
 
 from __future__ import annotations
@@ -14,13 +15,12 @@ import secrets
 from pathlib import Path
 
 from kivy.lang import Builder
-from kivy.properties import StringProperty
 from kivymd.app import MDApp
 from kivymd.uix.boxlayout import MDBoxLayout
-from kivymd.uix.dialog import MDDialog
-from kivymd.uix.list import OneLineListItem, TwoLineListItem
+from kivymd.uix.button import MDButton, MDButtonText
+from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText
+from kivymd.uix.list import MDList, OneLineListItem, TwoLineListItem
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.screenmanager import MDScreenManager
 from kivymd.uix.snackbar import MDSnackbar, MDSnackbarText
 from kivymd.uix.textfield import MDTextField
 
@@ -31,7 +31,6 @@ try:
     HAS_CRYPTO = True
 except ImportError:
     HAS_CRYPTO = False
-
 
 DATA_DIR = Path.home() / ".tviv_safe_android"
 VAULT_FILE = DATA_DIR / "vault.dat"
@@ -206,11 +205,7 @@ class VaultLite:
 
     def add_password(self, title: str, username: str, password: str):
         self.data["passwords"].append(
-            {
-                "title": title,
-                "username": username,
-                "password": password,
-            }
+            {"title": title, "username": username, "password": password}
         )
         self._save()
 
@@ -232,20 +227,19 @@ class TvivSafeApp(MDApp):
         self.theme_cls.theme_style = "Dark"
         self.theme_cls.primary_palette = "Blue"
         self.vault = VaultLite()
-        self.root = Builder.load_string(KV)
-        return self.root
+        self._dialog = None
+        return Builder.load_string(KV)
 
     def on_start(self):
         if not HAS_CRYPTO:
             self.snack("Нужны: cryptography, argon2-cffi")
             return
-        if self.vault.ready:
-            self.root.current = "unlock"
-        else:
-            self.root.current = "setup"
+        self.root.current = "unlock" if self.vault.ready else "setup"
 
     def snack(self, text: str):
-        MDSnackbar(MDSnackbarText(text=text), y="24dp", pos_hint={"center_x": 0.5}).open()
+        MDSnackbar(
+            MDSnackbarText(text=text), y="24dp", pos_hint={"center_x": 0.5}
+        ).open()
 
     def do_setup(self):
         scr = self.root.get_screen("setup")
@@ -263,8 +257,7 @@ class TvivSafeApp(MDApp):
 
     def do_unlock(self):
         scr = self.root.get_screen("unlock")
-        pw = scr.ids.pw.text or ""
-        if not self.vault.unlock(pw):
+        if not self.vault.unlock(scr.ids.pw.text or ""):
             scr.ids.err.text = "Неверный пароль"
             return
         self.root.current = "main"
@@ -279,7 +272,9 @@ class TvivSafeApp(MDApp):
         scr.ids.plist.clear_widgets()
         items = self.vault.data.get("passwords", [])
         if not items:
-            scr.ids.plist.add_widget(OneLineListItem(text="Пока нет паролей — нажми +"))
+            scr.ids.plist.add_widget(
+                OneLineListItem(text="Пока нет паролей — нажми +")
+            )
             return
         for it in items:
             scr.ids.plist.add_widget(
@@ -293,34 +288,38 @@ class TvivSafeApp(MDApp):
         title_f = MDTextField(hint_text="Название")
         user_f = MDTextField(hint_text="Логин")
         pass_f = MDTextField(hint_text="Пароль", password=True)
-        box = MDBoxLayout(orientation="vertical", spacing="8dp", size_hint_y=None, height="180dp")
+        box = MDBoxLayout(
+            orientation="vertical",
+            spacing="8dp",
+            size_hint_y=None,
+            height="200dp",
+            padding="8dp",
+        )
         box.add_widget(title_f)
         box.add_widget(user_f)
         box.add_widget(pass_f)
 
-        def save(*_):
+        def save(*_args):
             t = (title_f.text or "").strip()
             if not t:
                 self.snack("Укажи название")
                 return
-            self.vault.add_password(t, (user_f.text or "").strip(), pass_f.text or "")
-            dialog.dismiss()
+            self.vault.add_password(
+                t, (user_f.text or "").strip(), pass_f.text or ""
+            )
+            if self._dialog:
+                self._dialog.dismiss()
             self.refresh_list()
 
-        dialog = MDDialog(
-            title="Новый пароль",
-            content=box,
-            buttons=[
-                type("B", (), {})(),  # placeholder avoided
-            ],
-        )
-        # Simple path without complex button API differences across KivyMD versions
-        from kivymd.uix.button import MDButton, MDButtonText
+        save_btn = MDButton(style="filled", on_release=save)
+        save_btn.add_widget(MDButtonText(text="Сохранить"))
 
-        btn = MDButton(style="filled", on_release=save)
-        btn.add_widget(MDButtonText(text="Сохранить"))
-        dialog.add_widget(btn)
-        dialog.open()
+        self._dialog = MDDialog(
+            MDDialogHeadlineText(text="Новый пароль"),
+            box,
+            MDDialogButtonContainer(save_btn),
+        )
+        self._dialog.open()
 
 
 if __name__ == "__main__":
