@@ -1,23 +1,19 @@
 # tviv Safe
 
-**Локальный защищённый сейф** для паролей, заметок и API-ключей.
+**Локальный защищённый сейф** для паролей, заметок, API-ключей и файлов.
 
-Работает на **Windows** и **Linux**. Данные только на твоём устройстве.
+https://github.com/hello666kuliam-alt/tviv-safe
 
-Репозиторий: https://github.com/hello666kuliam-alt/tviv-safe
+## v0.4
 
-## Возможности (v0.3)
+- Пароли / заметки / API-ключи / **файлы** (до 5 МБ, шифруются)
+- Поиск, копирование, просмотр, редактирование
+- Генератор паролей
+- **Настройки:** смена мастер-пароля, резервная копия
+- **Автоблокировка** через 5 минут бездействия
+- AES-256-GCM + Argon2id
 
-- Мастер-пароль + AES-256-GCM / Argon2id
-- Пароли, заметки, API-ключи
-- **Поиск** по записям
-- **Копирование** пароля/ключа в буфер
-- **Просмотр и редактирование** записей
-- **Генератор паролей**
-- Показать / скрыть секрет
-- Блокировка сейфа
-
-## Быстрый старт
+## Запуск
 
 ```bash
 pip install -r requirements.txt
@@ -26,31 +22,11 @@ python src/main.py
 
 ## Сборка
 
-**Windows:** `build\windows\build.bat` → `dist\tviv Safe.exe`
-
-**Linux:**
-```bash
-chmod +x build/linux/build.sh
-./build/linux/build.sh
-# → dist/tviv-safe
-```
+- Windows: `build\windows\build.bat`
+- Linux: `./build/linux/build.sh`
 
 ## Данные
 
-- Windows: `%USERPROFILE%\.tviv_safe`
-- Linux: `~/.tviv_safe`
+`~/.tviv_safe` (Linux) или `%USERPROFILE%\.tviv_safe` (Windows)
 
-На GitHub лежит только код, не твои секреты.
-
-## Структура
-
-```
-src/
-  main.py           # интерфейс
-  vault.py          # хранилище
-  crypto.py         # шифрование
-  password_gen.py   # генератор паролей
-build/
-  windows/
-  linux/
-```
+На GitHub только код, не секреты.
