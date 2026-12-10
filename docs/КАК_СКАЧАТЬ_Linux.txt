@@ -1,0 +1,68 @@
+tviv Safe — инструкция для Linux
+=================================
+
+Ссылка на проект:
+https://github.com/hello666kuliam-alt/tviv-safe
+
+
+1. Установи зависимости системы
+-------------------------------
+Ubuntu / Debian:
+
+  sudo apt update
+  sudo apt install python3 python3-pip python3-tk python3-venv git
+
+Fedora:
+
+  sudo dnf install python3 python3-pip python3-tkinter git
+
+
+2. Скачай проект
+----------------
+
+  git clone https://github.com/hello666kuliam-alt/tviv-safe.git
+  cd tviv-safe
+
+Или скачай ZIP с GitHub (Code → Download ZIP) и распакуй.
+
+
+3. Установи библиотеки Python
+-----------------------------
+
+  pip3 install -r requirements.txt
+
+Если пишет ошибку прав:
+
+  pip3 install --user -r requirements.txt
+
+
+4. Запуск
+---------
+
+  python3 src/main.py
+
+При первом запуске создай мастер-пароль (от 8 символов).
+Его нельзя восстановить — запомни.
+
+
+5. Сборка одного файла (по желанию)
+-----------------------------------
+
+  chmod +x build/linux/build.sh
+  ./build/linux/build.sh
+
+Готовый бинарник:
+  ./dist/tviv-safe
+
+
+Где данные
+----------
+~/.tviv_safe
+
+Это отдельный сейф от Windows. На GitHub секретов нет.
+
+
+Проверка в эмуляторе / виртуалке
+--------------------------------
+Нужен Linux с графическим интерфейсом (не только консоль).
+Если окно открылось — на Linux программа работает.
