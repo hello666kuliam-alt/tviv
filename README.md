@@ -1,66 +1,56 @@
 # tviv Safe
 
-**Локальный защищённый сейф** для хранения паролей, файлов, API-ключей и заметок.
+**Локальный защищённый сейф** для паролей, заметок и API-ключей.
 
-Работает на **Windows** и **Linux**. Данные хранятся только на устройстве.
+Работает на **Windows** и **Linux**. Данные только на твоём устройстве.
 
-## Возможности (v0.2)
+Репозиторий: https://github.com/hello666kuliam-alt/tviv-safe
 
-- Мастер-пароль + шифрование AES-256-GCM / Argon2id
+## Возможности (v0.3)
+
+- Мастер-пароль + AES-256-GCM / Argon2id
 - Пароли, заметки, API-ключи
-- Экран создания сейфа и входа
+- **Поиск** по записям
+- **Копирование** пароля/ключа в буфер
+- **Просмотр и редактирование** записей
+- **Генератор паролей**
+- Показать / скрыть секрет
 - Блокировка сейфа
 
-## Структура папок сборки
-
-```
-build/
-├── windows/          # всё для Windows
-│   ├── build.bat
-│   └── README.txt
-└── linux/            # всё для Linux
-    ├── build.sh
-    └── README.txt
-```
-
-## Сборка Windows
-
-```text
-build\windows\build.bat
-```
-
-или из корня: `build.bat`
-
-Результат: `dist\tviv Safe.exe`
-
-## Сборка Linux
-
-```bash
-chmod +x build/linux/build.sh
-./build/linux/build.sh
-```
-
-Результат: `dist/tviv-safe`
-
-Запуск:
-```bash
-./dist/tviv-safe
-```
-
-## Запуск без сборки (разработка)
+## Быстрый старт
 
 ```bash
 pip install -r requirements.txt
 python src/main.py
 ```
 
-## Где лежат данные
+## Сборка
+
+**Windows:** `build\windows\build.bat` → `dist\tviv Safe.exe`
+
+**Linux:**
+```bash
+chmod +x build/linux/build.sh
+./build/linux/build.sh
+# → dist/tviv-safe
+```
+
+## Данные
 
 - Windows: `%USERPROFILE%\.tviv_safe`
 - Linux: `~/.tviv_safe`
 
-На GitHub **нет** твоих паролей — только код программы.
+На GitHub лежит только код, не твои секреты.
 
-## Статус
+## Структура
 
-Активная разработка. v0.2 — вход, сейф, пароли/заметки/ключи.
+```
+src/
+  main.py           # интерфейс
+  vault.py          # хранилище
+  crypto.py         # шифрование
+  password_gen.py   # генератор паролей
+build/
+  windows/
+  linux/
+```
