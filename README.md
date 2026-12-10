@@ -1,21 +1,26 @@
 # tviv Safe
 
-**Локальный защищённый сейф** для паролей, заметок, API-ключей и файлов.
+Локальный защищённый сейф для паролей, заметок, API-ключей и файлов.
 
 https://github.com/hello666kuliam-alt/tviv-safe
 
-## v0.4
+## Возможности
 
-- Пароли / заметки / API-ключи / **файлы** (до 5 МБ, шифруются)
+- Шифрование AES-256-GCM + Argon2id
+- Пароли, заметки, API-ключи, файлы (до 5 МБ)
 - Поиск, копирование, просмотр, редактирование
 - Генератор паролей
-- **Настройки:** смена мастер-пароля, резервная копия
-- **Автоблокировка** через 5 минут бездействия
-- AES-256-GCM + Argon2id
+- Смена мастер-пароля
+- Резервная копия и **восстановление из бэкапа**
+- Автоблокировка через 5 минут
+- Сортировка записей по названию
+- MIT License
 
 ## Запуск
 
 ```bash
+git clone https://github.com/hello666kuliam-alt/tviv-safe.git
+cd tviv-safe
 pip install -r requirements.txt
 python src/main.py
 ```
@@ -23,10 +28,11 @@ python src/main.py
 ## Сборка
 
 - Windows: `build\windows\build.bat`
-- Linux: `./build/linux/build.sh`
+- Linux: `chmod +x build/linux/build.sh && ./build/linux/build.sh`
 
 ## Данные
 
-`~/.tviv_safe` (Linux) или `%USERPROFILE%\.tviv_safe` (Windows)
+- Linux: `~/.tviv_safe`
+- Windows: `%USERPROFILE%\.tviv_safe`
 
-На GitHub только код, не секреты.
+На GitHub только код программы.
