@@ -5,8 +5,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import shutil
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +30,7 @@ class Vault:
         self.data_dir = data_dir
         self.vault_file = data_dir / "vault.dat"
         self.meta_file = data_dir / "meta.json"
+        self.files_dir = data_dir / "files"
         self.crypto = CryptoEngine()
         self._data: dict[str, Any] = self._empty()
 
@@ -40,11 +44,12 @@ class Vault:
 
     def create(self, master_password: str) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.files_dir.mkdir(parents=True, exist_ok=True)
         salt = self.crypto.generate_salt()
         key = self.crypto.derive_key(master_password, salt)
         self.crypto.set_key(key)
         self.meta_file.write_text(
-            json.dumps({"salt": salt.hex(), "version": 2}), encoding="utf-8"
+            json.dumps({"salt": salt.hex(), "version": 3}), encoding="utf-8"
         )
         self._data = self._empty()
         self._save()
@@ -62,6 +67,7 @@ class Vault:
             self._data = json.loads(plaintext.decode("utf-8"))
             for section in ("passwords", "notes", "api_keys", "files"):
                 self._data.setdefault(section, [])
+            self.files_dir.mkdir(parents=True, exist_ok=True)
             return True
         except Exception:
             self.crypto.clear_key()
@@ -70,6 +76,32 @@ class Vault:
     def lock(self) -> None:
         self.crypto.clear_key()
         self._data = self._empty()
+
+    def change_master_password(self, old_password: str, new_password: str) -> bool:
+        """Смена мастер-пароля. Перешифровывает хранилище."""
+        if len(new_password) < 8:
+            return False
+        # Проверяем старый пароль
+        meta = json.loads(self.meta_file.read_text(encoding="utf-8"))
+        old_salt = bytes.fromhex(meta["salt"])
+        test_key = self.crypto.derive_key(old_password, old_salt)
+        # Временно пробуем расшифровать
+        try:
+            AES_test = CryptoEngine()
+            AES_test.set_key(test_key)
+            AES_test.decrypt(self.vault_file.read_bytes())
+        except Exception:
+            return False
+
+        # Новый salt + ключ, сохраняем текущие данные
+        new_salt = self.crypto.generate_salt()
+        new_key = self.crypto.derive_key(new_password, new_salt)
+        self.crypto.set_key(new_key)
+        self.meta_file.write_text(
+            json.dumps({"salt": new_salt.hex(), "version": 3}), encoding="utf-8"
+        )
+        self._save()
+        return True
 
     def _save(self) -> None:
         raw = json.dumps(self._data, ensure_ascii=False, indent=2).encode("utf-8")
@@ -80,7 +112,20 @@ class Vault:
             "passwords": len(self._data.get("passwords", [])),
             "notes": len(self._data.get("notes", [])),
             "api_keys": len(self._data.get("api_keys", [])),
+            "files": len(self._data.get("files", [])),
         }
+
+    def export_backup(self, dest: Path) -> None:
+        """Копирует vault.dat + meta.json в dest (папка или .zip-путь как папка)."""
+        dest = Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        folder = dest / f"tviv_backup_{stamp}"
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(self.vault_file, folder / "vault.dat")
+        shutil.copy2(self.meta_file, folder / "meta.json")
+        if self.files_dir.exists():
+            shutil.copytree(self.files_dir, folder / "files", dirs_exist_ok=True)
 
     # ---- passwords ----
     def add_password(
@@ -209,4 +254,61 @@ class Vault:
         self._data["api_keys"] = [
             k for k in self._data["api_keys"] if str(k["id"]) != str(item_id)
         ]
+        self._save()
+
+    # ---- files (encrypted blobs on disk) ----
+    def add_file(self, title: str, source_path: Path) -> None:
+        source_path = Path(source_path)
+        data = source_path.read_bytes()
+        # лимит ~5 МБ для простоты
+        if len(data) > 5 * 1024 * 1024:
+            raise ValueError("Файл больше 5 МБ")
+        fid = _new_id()
+        enc = self.crypto.encrypt(data)
+        out = self.files_dir / f"{fid}.bin"
+        out.write_bytes(enc)
+        self._data["files"].append({
+            "id": fid,
+            "title": title or source_path.name,
+            "filename": source_path.name,
+            "size": len(data),
+        })
+        self._save()
+
+    def get_files(self, query: str = "") -> list[dict]:
+        items = list(self._data.get("files", []))
+        q = query.strip().lower()
+        if not q:
+            return items
+        return [
+            f for f in items
+            if q in (f.get("title") or "").lower()
+            or q in (f.get("filename") or "").lower()
+        ]
+
+    def export_file(self, item_id: str, dest: Path) -> bool:
+        meta = None
+        for f in self._data.get("files", []):
+            if str(f["id"]) == str(item_id):
+                meta = f
+                break
+        if not meta:
+            return False
+        enc_path = self.files_dir / f"{item_id}.bin"
+        if not enc_path.exists():
+            return False
+        plain = self.crypto.decrypt(enc_path.read_bytes())
+        dest = Path(dest)
+        if dest.is_dir():
+            dest = dest / meta.get("filename", f"{item_id}.bin")
+        dest.write_bytes(plain)
+        return True
+
+    def delete_file(self, item_id: str) -> None:
+        self._data["files"] = [
+            f for f in self._data["files"] if str(f["id"]) != str(item_id)
+        ]
+        enc_path = self.files_dir / f"{item_id}.bin"
+        if enc_path.exists():
+            enc_path.unlink()
         self._save()
