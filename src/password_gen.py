@@ -13,16 +13,26 @@ def generate_password(
     use_digits: bool = True,
     use_symbols: bool = True,
 ) -> str:
-    length = max(8, min(64, length))
-    alphabet = ""
+    length = max(8, min(64, int(length)))
+    pools: list[str] = []
     if use_lower:
-        alphabet += string.ascii_lowercase
+        pools.append(string.ascii_lowercase)
     if use_upper:
-        alphabet += string.ascii_uppercase
+        pools.append(string.ascii_uppercase)
     if use_digits:
-        alphabet += string.digits
+        pools.append(string.digits)
     if use_symbols:
-        alphabet += "!@#$%^&*()-_=+[]{}?,."
-    if not alphabet:
-        alphabet = string.ascii_letters + string.digits
-    return "".join(secrets.choice(alphabet) for _ in range(length))
+        pools.append("!@#$%^&*()-_=+[]{}?,.")
+    if not pools:
+        pools = [string.ascii_letters, string.digits]
+
+    # Гарантируем хотя бы по одному символу из каждой выбранной группы
+    chars = [secrets.choice(p) for p in pools]
+    alphabet = "".join(pools)
+    while len(chars) < length:
+        chars.append(secrets.choice(alphabet))
+    # Перемешиваем
+    for i in range(len(chars) - 1, 0, -1):
+        j = secrets.randbelow(i + 1)
+        chars[i], chars[j] = chars[j], chars[i]
+    return "".join(chars)
