@@ -16,11 +16,13 @@ from tkinter import messagebox, filedialog
 
 from vault import Vault
 from password_gen import generate_password
+from app_helpers import set_theme, next_theme
 
 APP_NAME = "tviv Safe"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.5.0"
 DATA_DIR = Path.home() / ".tviv_safe"
-AUTO_LOCK_MS = 5 * 60 * 1000  # 5 минут бездействия
+AUTO_LOCK_MS = 5 * 60 * 1000
+CLIPBOARD_CLEAR_MS = 30 * 1000
 
 
 class TvivSafeApp(ctk.CTk):
@@ -29,13 +31,15 @@ class TvivSafeApp(ctk.CTk):
         self.title(f"{APP_NAME} v{APP_VERSION}")
         self.geometry("980x700")
         self.minsize(820, 560)
-        ctk.set_appearance_mode("dark")
+        self._theme = "dark"
+        set_theme(self._theme)
         ctk.set_default_color_theme("blue")
 
         self.vault = Vault(DATA_DIR)
         self.current_frame: ctk.CTkFrame | None = None
         self._pw_query = self._note_query = self._key_query = self._file_query = ""
         self._idle_job = None
+        self._clip_job = None
         self._unlocked = False
 
         DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -68,7 +72,18 @@ class TvivSafeApp(ctk.CTk):
         self.clipboard_clear()
         self.clipboard_append(text)
         self.update()
-        messagebox.showinfo("Буфер", label)
+        if self._clip_job is not None:
+            self.after_cancel(self._clip_job)
+        self._clip_job = self.after(CLIPBOARD_CLEAR_MS, self._clear_clipboard)
+        messagebox.showinfo("Буфер", f"{label}\n(очистится через 30 сек)")
+
+    def _clear_clipboard(self):
+        try:
+            self.clipboard_clear()
+            self.clipboard_append("")
+        except Exception:
+            pass
+        self._clip_job = None
 
     def clear_frame(self):
         if self.current_frame is not None:
@@ -157,6 +172,8 @@ class TvivSafeApp(ctk.CTk):
             text=f"  {c['passwords']} пар. · {c['notes']} зам. · {c['api_keys']} ключ. · {c['files']} файл.",
             text_color="gray60",
         ).pack(side="left", padx=8)
+        ctk.CTkButton(top, text="Тема", width=70, fg_color="#555",
+                      command=self._toggle_theme).pack(side="right", padx=(0, 6))
         ctk.CTkButton(top, text="Настройки", width=110, fg_color="#3a4a6b",
                       hover_color="#4a5a7b", command=self._settings).pack(side="right", padx=(0, 8))
         ctk.CTkButton(top, text="Заблокировать", width=130, fg_color="#444", hover_color="#555",
@@ -174,6 +191,10 @@ class TvivSafeApp(ctk.CTk):
         self._build_files_tab()
         self.set_frame(frame)
 
+    def _toggle_theme(self):
+        self._theme = next_theme(self._theme)
+        set_theme(self._theme)
+
     def _lock(self):
         if self._idle_job is not None:
             self.after_cancel(self._idle_job)
@@ -185,18 +206,21 @@ class TvivSafeApp(ctk.CTk):
     def _settings(self):
         dialog = ctk.CTkToplevel(self)
         dialog.title("Настройки")
-        dialog.geometry("420x360")
+        dialog.geometry("440x420")
         dialog.transient(self)
         dialog.grab_set()
         ctk.CTkLabel(dialog, text="Настройки tviv Safe",
-                     font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 12))
-        ctk.CTkLabel(dialog, text="Автоблокировка: 5 минут бездействия",
+                     font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 8))
+        ctk.CTkLabel(dialog, text="Автоблокировка: 5 мин · буфер чистится через 30 сек",
                      text_color="gray65").pack(pady=4)
         ctk.CTkButton(dialog, text="Сменить мастер-пароль", height=40,
                       command=lambda: (dialog.destroy(), self._change_password())).pack(
-            padx=30, pady=10, fill="x")
+            padx=30, pady=8, fill="x")
         ctk.CTkButton(dialog, text="Сделать резервную копию", height=40, fg_color="#2d5a3d",
                       hover_color="#3a734d", command=lambda: (dialog.destroy(), self._backup())).pack(
+            padx=30, pady=6, fill="x")
+        ctk.CTkButton(dialog, text="Восстановить из бэкапа", height=40, fg_color="#6b5a2d",
+                      hover_color="#8a7435", command=lambda: (dialog.destroy(), self._restore_backup())).pack(
             padx=30, pady=6, fill="x")
         ctk.CTkButton(dialog, text="Закрыть", height=36, fg_color="#444",
                       command=dialog.destroy).pack(padx=30, pady=16, fill="x")
@@ -240,12 +264,35 @@ class TvivSafeApp(ctk.CTk):
         if not folder:
             return
         try:
-            self.vault.export_backup(Path(folder))
-            messagebox.showinfo("Бэкап", "Резервная копия создана.")
+            path = self.vault.export_backup(Path(folder))
+            messagebox.showinfo("Бэкап", f"Сохранено в:\n{path}")
         except Exception as e:
             messagebox.showerror("Ошибка", str(e))
 
-    # ---------- PASSWORDS (кратко, как в 0.3) ----------
+    def _restore_backup(self):
+        folder = filedialog.askdirectory(title="Выбери папку бэкапа (tviv_backup_...)")
+        if not folder:
+            return
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Пароль от бэкапа")
+        dialog.geometry("380x200")
+        dialog.transient(self)
+        dialog.grab_set()
+        ctk.CTkLabel(dialog, text="Мастер-пароль этого бэкапа:").pack(pady=(20, 8))
+        entry = ctk.CTkEntry(dialog, show="•", height=36)
+        entry.pack(padx=24, fill="x")
+
+        def go():
+            ok = self.vault.restore_backup(Path(folder), entry.get())
+            dialog.destroy()
+            if ok:
+                messagebox.showinfo("Готово", "Сейф восстановлен из бэкапа.")
+                self.show_main()
+            else:
+                messagebox.showerror("Ошибка", "Неверный пароль или повреждённый бэкап.")
+
+        ctk.CTkButton(dialog, text="Восстановить", height=40, command=go).pack(padx=24, pady=16, fill="x")
+
     def _build_passwords_tab(self):
         for w in self.tab_passwords.winfo_children():
             w.destroy()
@@ -373,18 +420,25 @@ class TvivSafeApp(ctk.CTk):
     def _password_generator(self):
         dialog = ctk.CTkToplevel(self)
         dialog.title("Генератор паролей")
-        dialog.geometry("400x240")
+        dialog.geometry("400x280")
         dialog.transient(self)
         dialog.grab_set()
         result = ctk.CTkEntry(dialog, height=40, font=ctk.CTkFont(size=16))
-        result.pack(padx=20, pady=(24, 8), fill="x")
+        result.pack(padx=20, pady=(20, 8), fill="x")
         result.insert(0, generate_password(16))
-        ctk.CTkButton(dialog, text="Ещё", command=lambda: (result.delete(0, "end"),
-                       result.insert(0, generate_password(16)))).pack(padx=20, pady=6, fill="x")
+        length_var = ctk.IntVar(value=16)
+        ctk.CTkLabel(dialog, text="Длина").pack()
+        ctk.CTkSlider(dialog, from_=8, to=32, number_of_steps=24, variable=length_var).pack(
+            padx=20, fill="x")
+
+        def regen():
+            result.delete(0, "end")
+            result.insert(0, generate_password(int(length_var.get())))
+
+        ctk.CTkButton(dialog, text="Сгенерировать", command=regen).pack(padx=20, pady=8, fill="x")
         ctk.CTkButton(dialog, text="Копировать",
                       command=lambda: self.copy_text(result.get())).pack(padx=20, pady=6, fill="x")
 
-    # ---------- NOTES ----------
     def _build_notes_tab(self):
         for w in self.tab_notes.winfo_children():
             w.destroy()
@@ -462,7 +516,6 @@ class TvivSafeApp(ctk.CTk):
             self.vault.delete_note(item_id)
             self._refresh_notes()
 
-    # ---------- API KEYS ----------
     def _build_keys_tab(self):
         for w in self.tab_keys.winfo_children():
             w.destroy()
@@ -555,7 +608,6 @@ class TvivSafeApp(ctk.CTk):
             self.vault.delete_api_key(item_id)
             self._refresh_keys()
 
-    # ---------- FILES ----------
     def _build_files_tab(self):
         for w in self.tab_files.winfo_children():
             w.destroy()
