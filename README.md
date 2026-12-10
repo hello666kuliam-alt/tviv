@@ -4,35 +4,32 @@
 
 https://github.com/hello666kuliam-alt/tviv-safe
 
-## Возможности
+## v0.5.0
 
-- Шифрование AES-256-GCM + Argon2id
-- Пароли, заметки, API-ключи, файлы (до 5 МБ)
-- Поиск, копирование, просмотр, редактирование
-- Генератор паролей
-- Смена мастер-пароля
-- Резервная копия и **восстановление из бэкапа**
-- Автоблокировка через 5 минут
-- Сортировка записей по названию
-- MIT License
+- Пароли / заметки / API-ключи / файлы
+- Поиск, копирование, редактирование, генератор (со слайдером длины)
+- **Тема** (тёмная / светлая / system)
+- **Восстановление из бэкапа**
+- Смена мастер-пароля, резервная копия
+- Автоблокировка 5 мин
+- Буфер обмена очищается через 30 сек после копирования
+- Сортировка по названию
+- AES-256-GCM + Argon2id
 
 ## Запуск
 
 ```bash
-git clone https://github.com/hello666kuliam-alt/tviv-safe.git
-cd tviv-safe
 pip install -r requirements.txt
 python src/main.py
 ```
 
 ## Сборка
 
-- Windows: `build\windows\build.bat`
-- Linux: `chmod +x build/linux/build.sh && ./build/linux/build.sh`
+- Windows: `build\\windows\\build.bat`
+- Linux: `./build/linux/build.sh`
 
 ## Данные
 
-- Linux: `~/.tviv_safe`
-- Windows: `%USERPROFILE%\.tviv_safe`
+`~/.tviv_safe` или `%USERPROFILE%\\.tviv_safe`
 
-На GitHub только код программы.
+Папка `android/` — заготовка под будущий APK.
