@@ -22,6 +22,14 @@ def _new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+def _sorted_passwords(items: list[dict]) -> list[dict]:
+    # избранные сверху, потом по названию
+    return sorted(
+        items,
+        key=lambda x: (0 if x.get("favorite") else 1, (x.get("title") or "").lower()),
+    )
+
+
 def _sorted_by_title(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda x: (x.get("title") or "").lower())
 
@@ -52,7 +60,7 @@ class Vault:
         key = self.crypto.derive_key(master_password, salt)
         self.crypto.set_key(key)
         self.meta_file.write_text(
-            json.dumps({"salt": salt.hex(), "version": 3}), encoding="utf-8"
+            json.dumps({"salt": salt.hex(), "version": 4}), encoding="utf-8"
         )
         self._data = self._empty()
         self._save()
@@ -96,7 +104,7 @@ class Vault:
         new_key = self.crypto.derive_key(new_password, new_salt)
         self.crypto.set_key(new_key)
         self.meta_file.write_text(
-            json.dumps({"salt": new_salt.hex(), "version": 3}), encoding="utf-8"
+            json.dumps({"salt": new_salt.hex(), "version": 4}), encoding="utf-8"
         )
         self._save()
         return True
@@ -126,7 +134,6 @@ class Vault:
         return folder
 
     def restore_backup(self, backup_folder: Path, master_password: str) -> bool:
-        """Восстановить сейф из папки бэкапа. Требует мастер-пароль от ЭТОГО бэкапа."""
         backup_folder = Path(backup_folder)
         v = backup_folder / "vault.dat"
         m = backup_folder / "meta.json"
@@ -153,19 +160,34 @@ class Vault:
             self.files_dir.mkdir(parents=True, exist_ok=True)
         return self.unlock(master_password)
 
-    def add_password(self, title: str, username: str, password: str, url: str = "", notes: str = "") -> None:
+    def add_password(
+        self, title: str, username: str, password: str, url: str = "", notes: str = "",
+        favorite: bool = False,
+    ) -> None:
         self._data["passwords"].append({
-            "id": _new_id(), "title": title, "username": username,
-            "password": password, "url": url, "notes": notes,
+            "id": _new_id(),
+            "title": title,
+            "username": username,
+            "password": password,
+            "url": url,
+            "notes": notes,
+            "favorite": bool(favorite),
         })
         self._save()
 
-    def update_password(self, item_id: str, **fields: str) -> None:
+    def update_password(self, item_id: str, **fields) -> None:
         for p in self._data["passwords"]:
             if str(p["id"]) == str(item_id):
                 for k, v in fields.items():
-                    if k in ("title", "username", "password", "url", "notes"):
+                    if k in ("title", "username", "password", "url", "notes", "favorite"):
                         p[k] = v
+                self._save()
+                return
+
+    def toggle_favorite_password(self, item_id: str) -> None:
+        for p in self._data["passwords"]:
+            if str(p["id"]) == str(item_id):
+                p["favorite"] = not bool(p.get("favorite"))
                 self._save()
                 return
 
@@ -173,10 +195,13 @@ class Vault:
         items = list(self._data.get("passwords", []))
         q = query.strip().lower()
         if q:
-            items = [p for p in items if q in (p.get("title") or "").lower()
-                     or q in (p.get("username") or "").lower()
-                     or q in (p.get("url") or "").lower()]
-        return _sorted_by_title(items)
+            items = [
+                p for p in items
+                if q in (p.get("title") or "").lower()
+                or q in (p.get("username") or "").lower()
+                or q in (p.get("url") or "").lower()
+            ]
+        return _sorted_passwords(items)
 
     def get_password(self, item_id: str) -> dict | None:
         for p in self._data.get("passwords", []):
@@ -185,7 +210,9 @@ class Vault:
         return None
 
     def delete_password(self, item_id: str) -> None:
-        self._data["passwords"] = [p for p in self._data["passwords"] if str(p["id"]) != str(item_id)]
+        self._data["passwords"] = [
+            p for p in self._data["passwords"] if str(p["id"]) != str(item_id)
+        ]
         self._save()
 
     def add_note(self, title: str, content: str) -> None:
@@ -204,8 +231,11 @@ class Vault:
         items = list(self._data.get("notes", []))
         q = query.strip().lower()
         if q:
-            items = [n for n in items if q in (n.get("title") or "").lower()
-                     or q in (n.get("content") or "").lower()]
+            items = [
+                n for n in items
+                if q in (n.get("title") or "").lower()
+                or q in (n.get("content") or "").lower()
+            ]
         return _sorted_by_title(items)
 
     def get_note(self, item_id: str) -> dict | None:
@@ -237,8 +267,11 @@ class Vault:
         items = list(self._data.get("api_keys", []))
         q = query.strip().lower()
         if q:
-            items = [k for k in items if q in (k.get("title") or "").lower()
-                     or q in (k.get("service") or "").lower()]
+            items = [
+                k for k in items
+                if q in (k.get("title") or "").lower()
+                or q in (k.get("service") or "").lower()
+            ]
         return _sorted_by_title(items)
 
     def get_api_key(self, item_id: str) -> dict | None:
@@ -248,7 +281,9 @@ class Vault:
         return None
 
     def delete_api_key(self, item_id: str) -> None:
-        self._data["api_keys"] = [k for k in self._data["api_keys"] if str(k["id"]) != str(item_id)]
+        self._data["api_keys"] = [
+            k for k in self._data["api_keys"] if str(k["id"]) != str(item_id)
+        ]
         self._save()
 
     def add_file(self, title: str, source_path: Path) -> None:
@@ -260,8 +295,10 @@ class Vault:
         self.files_dir.mkdir(parents=True, exist_ok=True)
         (self.files_dir / f"{fid}.bin").write_bytes(self.crypto.encrypt(data))
         self._data["files"].append({
-            "id": fid, "title": title or source_path.name,
-            "filename": source_path.name, "size": len(data),
+            "id": fid,
+            "title": title or source_path.name,
+            "filename": source_path.name,
+            "size": len(data),
         })
         self._save()
 
@@ -269,12 +306,17 @@ class Vault:
         items = list(self._data.get("files", []))
         q = query.strip().lower()
         if q:
-            items = [f for f in items if q in (f.get("title") or "").lower()
-                     or q in (f.get("filename") or "").lower()]
+            items = [
+                f for f in items
+                if q in (f.get("title") or "").lower()
+                or q in (f.get("filename") or "").lower()
+            ]
         return _sorted_by_title(items)
 
     def export_file(self, item_id: str, dest: Path) -> bool:
-        meta = next((f for f in self._data.get("files", []) if str(f["id"]) == str(item_id)), None)
+        meta = next(
+            (f for f in self._data.get("files", []) if str(f["id"]) == str(item_id)), None
+        )
         if not meta:
             return False
         enc_path = self.files_dir / f"{item_id}.bin"
@@ -288,7 +330,9 @@ class Vault:
         return True
 
     def delete_file(self, item_id: str) -> None:
-        self._data["files"] = [f for f in self._data["files"] if str(f["id"]) != str(item_id)]
+        self._data["files"] = [
+            f for f in self._data["files"] if str(f["id"]) != str(item_id)
+        ]
         enc_path = self.files_dir / f"{item_id}.bin"
         if enc_path.exists():
             enc_path.unlink()
