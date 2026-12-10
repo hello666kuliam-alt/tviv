@@ -1,4 +1,4 @@
-"""tviv Safe v0.5.1 core mixin"""
+"""TVIV Safe v0.5.2 core mixin"""
 from __future__ import annotations
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ from app_helpers import set_theme, next_theme
 from settings_store import SettingsStore
 from export_csv import export_passwords_csv
 
-APP_NAME, APP_VERSION = "tviv Safe", "0.5.1"
+APP_NAME, APP_VERSION = "TVIV Safe", "0.5.2"
 DATA_DIR = Path.home() / ".tviv_safe"
 
 
@@ -20,9 +20,9 @@ class _CoreMixin:
     def __init__(self):
         super().__init__()
         self.title(f"{APP_NAME} v{APP_VERSION}")
-        self.geometry("980x700")
-        self.minsize(820, 560)
-        ctk.set_default_color_theme("blue")
+        self.geometry("1040x720")
+        self.minsize(900, 620)
+        ctk.set_default_color_theme("dark-blue")
         self.vault = Vault(DATA_DIR)
         self.settings = SettingsStore(DATA_DIR)
         self._theme = self.settings.get("theme", "dark")
@@ -83,7 +83,7 @@ class _CoreMixin:
     def show_setup(self):
         self._unlocked = False
         frame = ctk.CTkFrame(self, fg_color="transparent")
-        ctk.CTkLabel(frame, text="Добро пожаловать в tviv Safe", font=ctk.CTkFont(size=28, weight="bold")).pack(pady=(10, 6))
+        ctk.CTkLabel(frame, text="Добро пожаловать в TVIV Safe", font=ctk.CTkFont(size=28, weight="bold")).pack(pady=(10, 6))
         ctk.CTkLabel(frame, text="Создайте мастер-пароль. Его нельзя восстановить.", font=ctk.CTkFont(size=14), text_color="gray70").pack(pady=(0, 22))
         form = ctk.CTkFrame(frame, corner_radius=12)
         form.pack(padx=80, fill="x")
@@ -116,7 +116,7 @@ class _CoreMixin:
     def show_unlock(self):
         self._unlocked = False
         frame = ctk.CTkFrame(self, fg_color="transparent")
-        ctk.CTkLabel(frame, text="tviv Safe", font=ctk.CTkFont(size=32, weight="bold")).pack(pady=(30, 8))
+        ctk.CTkLabel(frame, text="TVIV Safe", font=ctk.CTkFont(size=32, weight="bold")).pack(pady=(30, 8))
         ctk.CTkLabel(frame, text="Введите мастер-пароль", font=ctk.CTkFont(size=15), text_color="gray70").pack(pady=(0, 18))
         form = ctk.CTkFrame(frame, corner_radius=12)
         form.pack(padx=120, fill="x")
@@ -143,8 +143,8 @@ class _CoreMixin:
         self._unlocked = True
         self._bump_idle()
         frame = ctk.CTkFrame(self, fg_color="transparent")
-        top = ctk.CTkFrame(frame, fg_color="transparent")
-        top.pack(fill="x", pady=(0, 10))
+        top = ctk.CTkFrame(frame, fg_color="#111827", corner_radius=14)
+        top.pack(fill="x", pady=(0, 14), padx=2)
         ctk.CTkLabel(top, text="tviv Safe", font=ctk.CTkFont(size=22, weight="bold")).pack(side="left")
         c = self.vault.counts()
         ctk.CTkLabel(
