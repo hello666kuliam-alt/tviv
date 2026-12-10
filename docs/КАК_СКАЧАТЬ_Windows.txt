@@ -1,0 +1,54 @@
+tviv Safe — инструкция для Windows
+====================================
+
+Ссылка на проект:
+https://github.com/hello666kuliam-alt/tviv-safe
+
+
+Вариант 1. Быстрый запуск через Python
+--------------------------------------
+
+1) Установи Python 3.11 или новее:
+   https://www.python.org/downloads/
+   При установке поставь галочку "Add Python to PATH".
+
+2) Скачай проект:
+   - Открой https://github.com/hello666kuliam-alt/tviv-safe
+   - Зелёная кнопка Code → Download ZIP
+   - Распакуй ZIP в любую папку
+
+   Или в командной строке:
+   git clone https://github.com/hello666kuliam-alt/tviv-safe.git
+
+3) Открой папку проекта в cmd / PowerShell и выполни:
+
+   pip install -r requirements.txt
+   python src\main.py
+
+4) При первом запуске создай мастер-пароль (не короче 8 символов).
+   Запомни его — восстановить нельзя.
+
+
+Вариант 2. Собрать .exe (потом Python не нужен)
+-----------------------------------------------
+
+1) Сделай шаги 1–2 из варианта 1.
+2) Запусти файл:
+   build\windows\build.bat
+   или из корня: build.bat
+3) Готовый файл:
+   dist\tviv Safe.exe
+4) Его можно копировать на другой Windows-ПК.
+
+
+Где хранятся данные
+-------------------
+C:\Users\ТвоёИмя\.tviv_safe
+
+На GitHub лежат только код, не твои пароли.
+
+
+Проблемы
+--------
+- "python не найден" → переустанови Python с галочкой PATH
+- Окно не открывается → pip install -r requirements.txt ещё раз
