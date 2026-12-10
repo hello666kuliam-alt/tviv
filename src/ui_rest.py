@@ -30,7 +30,7 @@ class _RestMixin:
             ctk.CTkLabel(self.notes_list, text="Нет заметок", text_color="gray60").pack(pady=30)
             return
         for item in items:
-            row = ctk.CTkFrame(self.notes_list, corner_radius=8)
+            row = ctk.CTkFrame(self.notes_list, corner_radius=12, fg_color="#151e2f")
             row.pack(fill="x", pady=3, padx=2)
             left = ctk.CTkFrame(row, fg_color="transparent")
             left.pack(side="left", fill="x", expand=True, padx=12, pady=8)
