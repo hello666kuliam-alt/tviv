@@ -4,8 +4,15 @@ tviv Safe - Локальный защищённый сейф
 
 from __future__ import annotations
 
-import customtkinter as ctk
+import sys
 from pathlib import Path
+
+# Чтобы импорты работали и из корня, и из папки src
+_SRC = Path(__file__).resolve().parent
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+import customtkinter as ctk
 from tkinter import messagebox
 
 from vault import Vault
@@ -36,7 +43,6 @@ class TvivSafeApp(ctk.CTk):
         else:
             self.show_setup()
 
-    # ---------- helpers ----------
     def clear_frame(self):
         if self.current_frame is not None:
             self.current_frame.destroy()
@@ -47,7 +53,6 @@ class TvivSafeApp(ctk.CTk):
         self.current_frame = frame
         frame.pack(expand=True, fill="both", padx=30, pady=30)
 
-    # ---------- SETUP ----------
     def show_setup(self):
         frame = ctk.CTkFrame(self, fg_color="transparent")
 
@@ -105,7 +110,6 @@ class TvivSafeApp(ctk.CTk):
         except Exception as e:
             self.setup_error.configure(text=f"Ошибка: {e}")
 
-    # ---------- UNLOCK ----------
     def show_unlock(self):
         frame = ctk.CTkFrame(self, fg_color="transparent")
 
@@ -154,11 +158,9 @@ class TvivSafeApp(ctk.CTk):
         else:
             self.unlock_error.configure(text="Неверный мастер-пароль")
 
-    # ---------- MAIN ----------
     def show_main(self):
         frame = ctk.CTkFrame(self, fg_color="transparent")
 
-        # Верхняя панель
         top = ctk.CTkFrame(frame, fg_color="transparent")
         top.pack(fill="x", pady=(0, 12))
 
@@ -177,7 +179,6 @@ class TvivSafeApp(ctk.CTk):
             command=self._lock,
         ).pack(side="right")
 
-        # Вкладки
         self.tabs = ctk.CTkTabview(frame)
         self.tabs.pack(expand=True, fill="both")
 
@@ -195,7 +196,6 @@ class TvivSafeApp(ctk.CTk):
         self.vault.lock()
         self.show_unlock()
 
-    # ---- Passwords tab ----
     def _build_passwords_tab(self):
         for w in self.tab_passwords.winfo_children():
             w.destroy()
@@ -302,7 +302,6 @@ class TvivSafeApp(ctk.CTk):
             self.vault.delete_password(item_id)
             self._refresh_passwords()
 
-    # ---- Notes tab ----
     def _build_notes_tab(self):
         for w in self.tab_notes.winfo_children():
             w.destroy()
@@ -399,7 +398,6 @@ class TvivSafeApp(ctk.CTk):
             self.vault.delete_note(item_id)
             self._refresh_notes()
 
-    # ---- API keys tab ----
     def _build_keys_tab(self):
         for w in self.tab_keys.winfo_children():
             w.destroy()
