@@ -1,36 +1,43 @@
 #!/usr/bin/env bash
-set -e
+set -Eeuo pipefail
 
-# Переход в корень проекта
-cd "$(dirname "$0")/../.."
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
 
 echo "========================================"
-echo "  Сборка tviv Safe (Linux)"
+echo "  TVIV Safe - сборка Linux"
 echo "========================================"
-echo
 
-if ! command -v python3 &>/dev/null; then
-  echo "[ОШИБКА] python3 не найден"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[ОШИБКА] Не найден python3."
   exit 1
 fi
 
-echo "[1/3] Устанавливаю зависимости..."
-python3 -m pip install -r requirements.txt -q
+if ! python3 -c "import tkinter" >/dev/null 2>&1; then
+  echo "[ОШИБКА] Не найден tkinter. Установи системный пакет python3-tk / python3-tkinter."
+  exit 1
+fi
 
-echo "[2/3] Собираю бинарник..."
-python3 -m PyInstaller --noconfirm \
-  --onefile \
-  --windowed \
-  --name "tviv-safe" \
-  --hidden-import=customtkinter \
-  --hidden-import=cryptography \
-  --hidden-import=argon2 \
-  --hidden-import=pyotp \
-  --hidden-import=qrcode \
-  src/main.py
+if [[ ! -x ".build-venv/bin/python" ]]; then
+  echo "[1/4] Создаю отдельное окружение сборки..."
+  python3 -m venv .build-venv
+fi
 
+source .build-venv/bin/activate
+
+echo "[2/4] Обновляю pip и устанавливаю зависимости..."
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+echo "[3/4] Собираю приложение..."
+python -m PyInstaller --clean --noconfirm tviv_safe.spec
+
+if [[ ! -f "dist/tviv-safe" ]]; then
+  echo "[ОШИБКА] PyInstaller завершился без dist/tviv-safe."
+  exit 1
+fi
+
+chmod +x "dist/tviv-safe"
 echo
-echo "[3/3] Готово!"
-echo "Файл: dist/tviv-safe"
-echo "Запуск: ./dist/tviv-safe"
-echo "========================================"
+echo "[4/4] Сборка завершена!"
+echo "Файл: $ROOT/dist/tviv-safe"
