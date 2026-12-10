@@ -1,38 +1,66 @@
 @echo off
+setlocal
 chcp 65001 >nul
 cd /d "%~dp0..\.."
+if errorlevel 1 goto fail
 
 echo ========================================
-echo   Сборка tviv Safe (Windows)
+echo   TVIV Safe - сборка Windows EXE
 echo ========================================
 echo.
 
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo [ОШИБКА] Python не найден!
-    echo Установи Python 3.11+ с https://python.org
-    pause
-    exit /b 1
+set "PY_CMD="
+where py >nul 2>&1
+if not errorlevel 1 set "PY_CMD=py -3"
+if not defined PY_CMD (
+    where python >nul 2>&1
+    if not errorlevel 1 set "PY_CMD=python"
+)
+if not defined PY_CMD (
+    echo [ОШИБКА] Python не найден. Установи Python 3.11+ и включи Add Python to PATH.
+    goto fail
 )
 
-echo [1/3] Устанавливаю зависимости...
-pip install -r requirements.txt --quiet
+%PY_CMD% -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
 if errorlevel 1 (
-    echo [ОШИБКА] Не удалось установить зависимости
-    pause
-    exit /b 1
+    echo [ОШИБКА] Нужен Python 3.10 или новее.
+    goto fail
 )
 
-echo [2/3] Собираю .exe...
-pyinstaller --noconfirm tviv_safe.spec
-if errorlevel 1 (
-    echo [ОШИБКА] Сборка не удалась
-    pause
-    exit /b 1
+if not exist ".build-venv\Scripts\python.exe" (
+    echo [1/4] Создаю отдельное окружение сборки...
+    %PY_CMD% -m venv .build-venv
+    if errorlevel 1 goto fail
+)
+
+call ".build-venv\Scripts\activate.bat"
+if errorlevel 1 goto fail
+
+echo [2/4] Обновляю pip и устанавливаю зависимости...
+python -m pip install --upgrade pip
+if errorlevel 1 goto fail
+python -m pip install -r requirements.txt
+if errorlevel 1 goto fail
+
+echo [3/4] Собираю приложение...
+python -m PyInstaller --clean --noconfirm tviv_safe.spec
+if errorlevel 1 goto fail
+
+if not exist "dist\tviv-safe.exe" (
+    echo [ОШИБКА] PyInstaller завершился без dist\tviv-safe.exe
+    goto fail
 )
 
 echo.
-echo [3/3] Готово!
-echo Файл: dist\tviv Safe.exe
-echo ========================================
+echo [4/4] Сборка завершена!
+echo Файл: %CD%\dist\tviv-safe.exe
+echo.
 pause
+exit /b 0
+
+:fail
+echo.
+echo [ОШИБКА] Сборка TVIV Safe не завершена. Проверь сообщения выше.
+echo.
+pause
+exit /b 1
