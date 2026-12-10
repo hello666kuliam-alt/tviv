@@ -1,54 +1,41 @@
-tviv Safe — инструкция для Windows
-====================================
+TVIV Safe — Windows (ПК)
+========================
 
-Ссылка на проект:
-https://github.com/hello666kuliam-alt/tviv-safe
+Проект: https://github.com/hello666kuliam-alt/tviv-safe
 
+СКАЧАТЬ ГОТОВОЕ ПРИЛОЖЕНИЕ
+--------------------------
+Последняя автоматическая сборка:
+https://github.com/hello666kuliam-alt/tviv-safe/releases/tag/desktop-latest
 
-Вариант 1. Быстрый запуск через Python
---------------------------------------
+Скачай tviv-safe-windows-x64.zip, распакуй архив и запусти tviv-safe.exe.
+Python для запуска готового EXE не нужен.
 
-1) Установи Python 3.11 или новее:
-   https://www.python.org/downloads/
-   При установке поставь галочку "Add Python to PATH".
+Если сборка ещё выполняется, открой Actions:
+https://github.com/hello666kuliam-alt/tviv-safe/actions
+Выбери последний успешный запуск Build TVIV Safe и скачай artifact
+tviv-safe-windows-x64.
 
-2) Скачай проект:
-   - Открой https://github.com/hello666kuliam-alt/tviv-safe
-   - Зелёная кнопка Code → Download ZIP
-   - Распакуй ZIP в любую папку
+СОБРАТЬ САМОСТОЯТЕЛЬНО
+----------------------
+1. Установи Python 3.10+ с https://www.python.org/downloads/
+   Включи Add Python to PATH.
+2. Скачай ZIP репозитория и распакуй его.
+3. Открой папку проекта.
+4. Дважды щёлкни по build.bat в корне проекта.
+   Скрипт создаст отдельное окружение .build-venv, установит зависимости
+   и соберёт приложение через PyInstaller.
+5. Готовый файл появится здесь:
+   dist\tviv-safe.exe
 
-   Или в командной строке:
-   git clone https://github.com/hello666kuliam-alt/tviv-safe.git
+При повторной сборке запускай build.bat снова. Исходные данные сейфа
+не удаляются и хранятся отдельно в %USERPROFILE%\.tviv_safe.
 
-3) Открой папку проекта в cmd / PowerShell и выполни:
+ЕСЛИ СБОРКА НЕ УДАЛАСЬ
+----------------------
+- Проверь, что установлен Python 3.10+ и команда py или python доступна.
+- Убедись, что есть интернет для загрузки зависимостей.
+- Не удаляй папку .build-venv во время сборки.
+- Скопируй полный текст ошибки из окна сборки для диагностики.
 
-   pip install -r requirements.txt
-   python src\main.py
-
-4) При первом запуске создай мастер-пароль (не короче 8 символов).
-   Запомни его — восстановить нельзя.
-
-
-Вариант 2. Собрать .exe (потом Python не нужен)
------------------------------------------------
-
-1) Сделай шаги 1–2 из варианта 1.
-2) Запусти файл:
-   build\windows\build.bat
-   или из корня: build.bat
-3) Готовый файл:
-   dist\tviv Safe.exe
-4) Его можно копировать на другой Windows-ПК.
-
-
-Где хранятся данные
--------------------
-C:\Users\ТвоёИмя\.tviv_safe
-
-На GitHub лежат только код, не твои пароли.
-
-
-Проблемы
---------
-- "python не найден" → переустанови Python с галочкой PATH
-- Окно не открывается → pip install -r requirements.txt ещё раз
+Данные сейфа: %USERPROFILE%\.tviv_safe
