@@ -1,36 +1,52 @@
 # -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller build for TVIV Safe (single-file desktop app)."""
 
-block_cipher = None
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
+
+ROOT = Path(SPECPATH).resolve()
+SRC = ROOT / "src"
+
+datas = []
+binaries = []
+hiddenimports = []
+
+# CustomTkinter needs its bundled themes/fonts; cryptography and Argon2
+# also contain package resources and extension modules that must ship.
+for package in ("customtkinter", "cryptography", "argon2"):
+    package_datas, package_binaries, package_hiddenimports = collect_all(package)
+    datas += package_datas
+    binaries += package_binaries
+    hiddenimports += package_hiddenimports
+
+hiddenimports += [
+    "ui_main",
+    "ui_core",
+    "ui_passwords",
+    "ui_rest",
+    "vault",
+    "crypto",
+    "app_helpers",
+    "settings_store",
+    "export_csv",
+    "password_gen",
+    "password_strength",
+]
 
 a = Analysis(
-    ['src/main.py'],
-    pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[
-        'customtkinter',
-        'cryptography',
-        'cryptography.hazmat',
-        'cryptography.hazmat.primitives',
-        'cryptography.hazmat.primitives.ciphers',
-        'cryptography.hazmat.primitives.ciphers.aead',
-        'argon2',
-        'argon2.low_level',
-        'pyotp',
-        'qrcode',
-        'PIL',
-    ],
+    [str(SRC / "main.py")],
+    pathex=[str(SRC)],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
     noarchive=False,
 )
 
-pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz,
@@ -39,18 +55,15 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='tviv Safe',
+    name="tviv-safe",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,          # Без чёрного окна консоли
+    upx=False,
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,              # Можно добавить icon.ico позже
 )
