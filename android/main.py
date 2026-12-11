@@ -22,7 +22,7 @@ from kivymd.app import MDApp
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.button import MDButton, MDButtonText
 from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText
-from kivymd.uix.list import MDList, OneLineListItem, TwoLineListItem
+from kivymd.uix.list import MDList, MDListItem, MDListItemHeadlineText, MDListItemSupportingText
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.snackbar import MDSnackbar, MDSnackbarText
 from kivymd.uix.textfield import MDTextField
@@ -361,14 +361,16 @@ class TvivSafeApp(MDApp):
         items = self.vault.data.get("passwords", [])
         if not items:
             scr.ids.plist.add_widget(
-                OneLineListItem(text="Пока нет паролей — нажми +")
+                MDListItem(
+                    MDListItemHeadlineText(text="Пока нет паролей — нажми +")
+                )
             )
             return
         for it in items:
             scr.ids.plist.add_widget(
-                TwoLineListItem(
-                    text=it.get("title") or "Без названия",
-                    secondary_text=it.get("username") or "",
+                MDListItem(
+                    MDListItemHeadlineText(text=it.get("title") or "Без названия"),
+                    MDListItemSupportingText(text=it.get("username") or ""),
                 )
             )
 
