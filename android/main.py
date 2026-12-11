@@ -25,7 +25,7 @@ from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlin
 from kivymd.uix.list import MDList, MDListItem, MDListItemHeadlineText, MDListItemSupportingText
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.snackbar import MDSnackbar, MDSnackbarText
-from kivymd.uix.textfield import MDTextField
+from kivymd.uix.textfield import MDTextField, MDTextFieldHintText
 
 try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -61,12 +61,14 @@ MDScreenManager:
             height: "40dp"
         MDTextField:
             id: p1
-            hint_text: "Мастер-пароль"
             password: True
+            MDTextFieldHintText:
+                text: "Мастер-пароль"
         MDTextField:
             id: p2
-            hint_text: "Повтор пароля"
             password: True
+            MDTextFieldHintText:
+                text: "Повтор пароля"
         MDLabel:
             id: err
             text: ""
@@ -99,8 +101,9 @@ MDScreenManager:
             height: "40dp"
         MDTextField:
             id: pw
-            hint_text: "Мастер-пароль"
             password: True
+            MDTextFieldHintText:
+                text: "Мастер-пароль"
         MDLabel:
             id: err
             text: ""
@@ -375,9 +378,12 @@ class TvivSafeApp(MDApp):
             )
 
     def add_password_dialog(self):
-        title_f = MDTextField(hint_text="Название")
-        user_f = MDTextField(hint_text="Логин")
-        pass_f = MDTextField(hint_text="Пароль", password=True)
+        title_f = MDTextField(MDTextFieldHintText(text="Название"))
+        user_f = MDTextField(MDTextFieldHintText(text="Логин"))
+        pass_f = MDTextField(
+            MDTextFieldHintText(text="Пароль"),
+            password=True,
+        )
         box = MDBoxLayout(
             orientation="vertical",
             spacing="8dp",
