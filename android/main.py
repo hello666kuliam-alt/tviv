@@ -328,6 +328,21 @@ class TvivSafeApp(MDApp):
         scr.ids.pw.disabled = False
         self.root.current = "unlock"
 
+    def on_pause(self):
+        # Hide decrypted data whenever the app leaves the foreground.
+        if hasattr(self, "vault"):
+            self.vault.lock()
+            if self.root:
+                scr = self.root.get_screen("unlock")
+                scr.ids.pw.text = ""
+                scr.ids.err.text = ""
+                self.root.current = "unlock"
+        return True
+
+    def on_stop(self):
+        if hasattr(self, "vault"):
+            self.vault.lock()
+
     def refresh_list(self):
         scr = self.root.get_screen("main")
         scr.ids.plist.clear_widgets()
