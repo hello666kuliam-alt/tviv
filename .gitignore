@@ -14,3 +14,8 @@ build/linux/build/
 .vscode/
 *.log
 .tviv_safe/
+
+# Android / Buildozer
+android/.buildozer/
+android/bin/
+android/.venv/
