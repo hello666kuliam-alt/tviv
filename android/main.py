@@ -11,9 +11,12 @@ tviv Safe — прототип для Android (KivyMD)
 from __future__ import annotations
 
 import json
+import os
 import secrets
+import tempfile
 from pathlib import Path
 
+from kivy.clock import Clock
 from kivy.lang import Builder
 from kivymd.app import MDApp
 from kivymd.uix.boxlayout import MDBoxLayout
@@ -31,10 +34,6 @@ try:
     HAS_CRYPTO = True
 except ImportError:
     HAS_CRYPTO = False
-
-DATA_DIR = Path.home() / ".tviv_safe_android"
-VAULT_FILE = DATA_DIR / "vault.dat"
-META_FILE = DATA_DIR / "meta.json"
 
 KV = """
 MDScreenManager:
@@ -166,33 +165,64 @@ class CryptoLite:
 
 
 class VaultLite:
-    def __init__(self):
+    def __init__(self, data_dir: Path):
+        self.data_dir = data_dir
+        self.vault_file = self.data_dir / "vault.dat"
+        self.meta_file = self.data_dir / "meta.json"
         self.crypto = CryptoLite()
         self.data = {"passwords": []}
 
     @property
     def ready(self) -> bool:
-        return META_FILE.exists() and VAULT_FILE.exists()
+        return self.meta_file.is_file() and self.vault_file.is_file()
+
+    @staticmethod
+    def _atomic_write(path: Path, payload: bytes):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.chmod(temp_name, 0o600)
+            except OSError:
+                pass
+            os.replace(temp_name, path)
+        except Exception:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
+            raise
 
     def create(self, password: str):
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
         salt = secrets.token_bytes(16)
         self.crypto.set_key(self.crypto.derive(password, salt))
-        META_FILE.write_text(json.dumps({"salt": salt.hex()}), encoding="utf-8")
+        metadata = json.dumps({"salt": salt.hex()}).encode("utf-8")
+        self._atomic_write(self.meta_file, metadata)
         self.data = {"passwords": []}
         self._save()
 
     def unlock(self, password: str) -> bool:
         try:
-            meta = json.loads(META_FILE.read_text(encoding="utf-8"))
+            meta = json.loads(self.meta_file.read_text(encoding="utf-8"))
             salt = bytes.fromhex(meta["salt"])
+            if len(salt) != 16:
+                raise ValueError("Invalid salt")
             self.crypto.set_key(self.crypto.derive(password, salt))
-            plain = self.crypto.decrypt(VAULT_FILE.read_bytes())
-            self.data = json.loads(plain.decode("utf-8"))
-            self.data.setdefault("passwords", [])
+            plain = self.crypto.decrypt(self.vault_file.read_bytes())
+            loaded = json.loads(plain.decode("utf-8"))
+            if not isinstance(loaded, dict) or not isinstance(loaded.get("passwords", []), list):
+                raise ValueError("Invalid vault format")
+            loaded.setdefault("passwords", [])
+            self.data = loaded
             return True
         except Exception:
             self.crypto.clear()
+            self.data = {"passwords": []}
             return False
 
     def lock(self):
@@ -200,8 +230,11 @@ class VaultLite:
         self.data = {"passwords": []}
 
     def _save(self):
+        if self.crypto._key is None:
+            raise RuntimeError("Vault is locked")
         raw = json.dumps(self.data, ensure_ascii=False).encode("utf-8")
-        VAULT_FILE.write_bytes(self.crypto.encrypt(raw))
+        encrypted = self.crypto.encrypt(raw)
+        self._atomic_write(self.vault_file, encrypted)
 
     def add_password(self, title: str, username: str, password: str):
         self.data["passwords"].append(
@@ -226,8 +259,10 @@ class TvivSafeApp(MDApp):
     def build(self):
         self.theme_cls.theme_style = "Dark"
         self.theme_cls.primary_palette = "Blue"
-        self.vault = VaultLite()
+        self.vault = VaultLite(Path(self.user_data_dir))
         self._dialog = None
+        self.failed_unlock_attempts = 0
+        self.unlock_locked = False
         return Builder.load_string(KV)
 
     def on_start(self):
@@ -245,8 +280,8 @@ class TvivSafeApp(MDApp):
         scr = self.root.get_screen("setup")
         p1 = scr.ids.p1.text or ""
         p2 = scr.ids.p2.text or ""
-        if len(p1) < 8:
-            scr.ids.err.text = "Пароль от 8 символов"
+        if len(p1) < 8 or not any(ch.isalpha() for ch in p1) or not any(ch.isdigit() for ch in p1):
+            scr.ids.err.text = "Нужно 8+ символов, хотя бы одна буква и одна цифра"
             return
         if p1 != p2:
             scr.ids.err.text = "Пароли не совпадают"
@@ -257,14 +292,40 @@ class TvivSafeApp(MDApp):
 
     def do_unlock(self):
         scr = self.root.get_screen("unlock")
-        if not self.vault.unlock(scr.ids.pw.text or ""):
-            scr.ids.err.text = "Неверный пароль"
+        if self.unlock_locked:
             return
+        if not self.vault.unlock(scr.ids.pw.text or ""):
+            self.failed_unlock_attempts += 1
+            if self.failed_unlock_attempts >= 3:
+                self.unlock_locked = True
+                scr.ids.pw.disabled = True
+                scr.ids.err.text = "3 ошибки. Подождите 15 секунд."
+                Clock.schedule_once(self._reset_unlock_lock, 15)
+            else:
+                scr.ids.err.text = "Неверный пароль"
+            return
+        self.failed_unlock_attempts = 0
+        scr.ids.pw.text = ""
+        scr.ids.err.text = ""
         self.root.current = "main"
         self.refresh_list()
 
+    def _reset_unlock_lock(self, _dt):
+        scr = self.root.get_screen("unlock")
+        self.unlock_locked = False
+        self.failed_unlock_attempts = 0
+        scr.ids.pw.disabled = False
+        scr.ids.pw.text = ""
+        scr.ids.err.text = ""
+
     def do_lock(self):
         self.vault.lock()
+        scr = self.root.get_screen("unlock")
+        scr.ids.pw.text = ""
+        scr.ids.err.text = ""
+        self.failed_unlock_attempts = 0
+        self.unlock_locked = False
+        scr.ids.pw.disabled = False
         self.root.current = "unlock"
 
     def refresh_list(self):
@@ -303,6 +364,9 @@ class TvivSafeApp(MDApp):
             t = (title_f.text or "").strip()
             if not t:
                 self.snack("Укажи название")
+                return
+            if not (pass_f.text or ""):
+                self.snack("Укажи пароль")
                 return
             self.vault.add_password(
                 t, (user_f.text or "").strip(), pass_f.text or ""
