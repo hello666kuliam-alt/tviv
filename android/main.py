@@ -171,6 +171,18 @@ class VaultLite:
         self.meta_file = self.data_dir / "meta.json"
         self.crypto = CryptoLite()
         self.data = {"passwords": []}
+        self._migrate_legacy_data()
+
+    def _migrate_legacy_data(self):
+        # Preserve vaults created by the earlier prototype storage path.
+        legacy_dir = Path.home() / ".tviv_safe_android"
+        legacy_vault = legacy_dir / "vault.dat"
+        legacy_meta = legacy_dir / "meta.json"
+        if self.vault_file.exists() or self.meta_file.exists():
+            return
+        if legacy_vault.is_file() and legacy_meta.is_file():
+            self._atomic_write(self.meta_file, legacy_meta.read_bytes())
+            self._atomic_write(self.vault_file, legacy_vault.read_bytes())
 
     @property
     def ready(self) -> bool:
