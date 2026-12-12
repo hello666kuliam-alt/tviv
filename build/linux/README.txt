@@ -1,14 +1,20 @@
-Сборка для Linux
+TVIV Safe — Linux
 =================
 
-1. Установи Python 3.11+
-2. В корне проекта выполни:
+Готовый файл (если уже собран):
+  build/linux/tviv-safe
 
-   chmod +x build/linux/build.sh
-   ./build/linux/build.sh
-
-3. Готовый файл:
-   dist/tviv-safe
+Собрать заново:
+  1. Python 3.11+ и python3-tk
+  2. В корне проекта:
+       chmod +x build/linux/build.sh
+       ./build/linux/build.sh
+  3. Готовые файлы:
+       dist/tviv-safe
+       build/linux/tviv-safe
 
 Запуск:
-   ./dist/tviv-safe
+  ./build/linux/tviv-safe
+  или: ./dist/tviv-safe
+
+Полный код: папка src/ + tviv_safe.spec
