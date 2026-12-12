@@ -38,6 +38,10 @@ if [[ ! -f "dist/tviv-safe" ]]; then
 fi
 
 chmod +x "dist/tviv-safe"
+mkdir -p "build/linux"
+cp -f "dist/tviv-safe" "build/linux/tviv-safe"
+chmod +x "build/linux/tviv-safe"
 echo
 echo "[4/4] Сборка завершена!"
 echo "Файл: $ROOT/dist/tviv-safe"
+echo "Копия: $ROOT/build/linux/tviv-safe"
