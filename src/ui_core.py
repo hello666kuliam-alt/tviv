@@ -1,4 +1,4 @@
-"""TVIV Safe v0.5.2 core mixin"""
+"""TVIV Safe v0.5.3 core mixin — desktop Windows/Linux"""
 from __future__ import annotations
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ from app_helpers import set_theme, next_theme
 from settings_store import SettingsStore
 from export_csv import export_passwords_csv
 
-APP_NAME, APP_VERSION = "TVIV Safe", "0.5.2"
+APP_NAME, APP_VERSION = "TVIV Safe", "0.5.3"
 DATA_DIR = Path.home() / ".tviv_safe"
 
 
@@ -145,16 +145,16 @@ class _CoreMixin:
         frame = ctk.CTkFrame(self, fg_color="transparent")
         top = ctk.CTkFrame(frame, fg_color="#111827", corner_radius=14)
         top.pack(fill="x", pady=(0, 14), padx=2)
-        ctk.CTkLabel(top, text="tviv Safe", font=ctk.CTkFont(size=22, weight="bold")).pack(side="left")
+        ctk.CTkLabel(top, text="TVIV Safe", font=ctk.CTkFont(size=22, weight="bold")).pack(side="left", padx=12, pady=10)
         c = self.vault.counts()
         ctk.CTkLabel(
             top,
             text=f"  {c['passwords']} пар. · {c['notes']} зам. · {c['api_keys']} ключ. · {c['files']} файл.",
             text_color="gray60",
         ).pack(side="left", padx=8)
-        ctk.CTkButton(top, text="Тема", width=70, fg_color="#555", command=self._toggle_theme).pack(side="right", padx=(0, 6))
-        ctk.CTkButton(top, text="Настройки", width=110, fg_color="#3a4a6b", hover_color="#4a5a7b", command=self._settings).pack(side="right", padx=(0, 8))
-        ctk.CTkButton(top, text="Заблокировать", width=130, fg_color="#444", hover_color="#555", command=self._lock).pack(side="right")
+        ctk.CTkButton(top, text="Тема", width=70, fg_color="#555", command=self._toggle_theme).pack(side="right", padx=(0, 6), pady=8)
+        ctk.CTkButton(top, text="Настройки", width=110, fg_color="#3a4a6b", hover_color="#4a5a7b", command=self._settings).pack(side="right", padx=(0, 8), pady=8)
+        ctk.CTkButton(top, text="Заблокировать", width=130, fg_color="#444", hover_color="#555", command=self._lock).pack(side="right", pady=8)
         self.tabs = ctk.CTkTabview(frame)
         self.tabs.pack(expand=True, fill="both")
         self.tab_passwords = self.tabs.add("Пароли")
@@ -186,7 +186,7 @@ class _CoreMixin:
         d.geometry("440x500")
         d.transient(self)
         d.grab_set()
-        ctk.CTkLabel(d, text="Настройки tviv Safe", font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 8))
+        ctk.CTkLabel(d, text="Настройки TVIV Safe", font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 8))
         mins = int(self.settings.get("auto_lock_minutes", 5))
         ctk.CTkLabel(d, text=f"Автолок: {mins} мин", text_color="gray65").pack()
         lock_var = ctk.IntVar(value=mins)
