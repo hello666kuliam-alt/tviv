@@ -51,9 +51,14 @@ if not exist "dist\tviv-safe.exe" (
     goto fail
 )
 
+if not exist "build\windows" mkdir "build\windows"
+copy /Y "dist\tviv-safe.exe" "build\windows\tviv-safe.exe" >nul
+if errorlevel 1 goto fail
+
 echo.
 echo [4/4] Сборка завершена!
 echo Файл: %CD%\dist\tviv-safe.exe
+echo Копия: %CD%\build\windows\tviv-safe.exe
 echo.
 pause
 exit /b 0
